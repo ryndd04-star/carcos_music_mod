@@ -4,6 +4,7 @@
 #include "mods/svc/hook.hpp"
 #include "mods/svc/log.hpp"
 #include "Z2AudioLib/Z2SeqMgr.h"
+#include "Z2AudioLib/Z2SeMgr.h"
 #include "Z2AudioLib/Z2SceneMgr.h"
 #include "Z2AudioLib/Z2SoundMgr.h"
 #include "Z2AudioLib/Z2LinkMgr.h"
@@ -23,6 +24,7 @@
 IMPORT_SERVICE(HookService, svc_hook);
 
 DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
+DEFINE_HOOK(&Z2SeMgr::seStart, SeStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStop, BgmStop);
 DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::subBgmStop, SubBgmStop);
@@ -149,6 +151,21 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
         }
     }
 
+    return HOOK_CONTINUE;
+}
+
+HookAction onSeStart(ModContext*, void* args, void* retval, void*) {
+    switch (static_cast<u32>(mods::arg<JAISoundID>(args, 1))) {
+        case Z2SE_OBJ_TBOX_OPEN_A:
+        case Z2SE_OBJ_TBOX_OPEN_B:
+        case Z2SE_OBJ_TBOX_OPEN_B_SLOW:
+        case Z2SE_OBJ_TBOX_OPEN_C:
+            if (Z2DxGetStreamMgr().playChestSound()) {
+                *static_cast<bool*>(retval) = true;
+                return HOOK_SKIP_ORIGINAL;
+            }
+            break;
+    }
     return HOOK_CONTINUE;
 }
 
@@ -846,6 +863,7 @@ HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
     Z2SeqMgr* seqMgr = mods::arg<Z2SeqMgr*>(args, 0);
 
     Z2DxGetStreamMgr().setCurrentlyFadingOgSubBgmID(seqMgr->getSubBgmID());
+    Z2DxGetStreamMgr().stopChestLoop();
     mods::log::debug("Currently fading Og Sub Bgm ID: {}", Z2DxGetStreamMgr().getCurrentlyFadingOgSubBgmID());
 
     // mods::log::debug("Inside subBgmStop");
@@ -1450,6 +1468,7 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
 ModResult HooksManager::initialize(ModError* error) {
     ModResult result = MOD_OK;
     POST_HOOK(BgmStart, onBgmStart, "Failed to post-hook bgmStart");
+    PRE_HOOK(SeStart, onSeStart, "Failed to hook seStart");
     PRE_HOOK(BgmStop, onBgmStop, "Failed to hook bgmStop");
     PRE_HOOK(SubBgmStart, onSubBgmStart, "Failed to hook subBgmStart");
     PRE_HOOK(SubBgmStop, onSubBgmStop, "Failed to hook subBgmStop");

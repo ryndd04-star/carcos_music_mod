@@ -17,6 +17,8 @@ public:
     void checkDuck();
     void update();
     void shutdown();
+    bool playChestSound();
+    void stopChestLoop();
 
     Z2DxStream& getPrimaryStream() { return primaryStream; }
     Z2DxStream& getSecondaryStream() { return secondaryStream; }
@@ -41,6 +43,7 @@ private:
     Z2DxStream primaryStream;
     Z2DxStream secondaryStream;
     Z2DxStream musicPlayerStream;
+    Z2DxStream chestStream;
     int64_t bgmStatus{-1};
     uint32_t currentlyFadingOgBgmID{UINT32_MAX};
     uint32_t currentlyFadingOgSubBgmID{UINT32_MAX};

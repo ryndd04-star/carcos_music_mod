@@ -8,6 +8,54 @@ static Z2DxStreamMgr g_streamMgr;
 
 std::unique_ptr<Z2DxTrackFile> primaryTrack;
 std::unique_ptr<Z2DxTrackFile> secondaryTrack;
+std::unique_ptr<Z2DxTrackFile> chestTrack;
+
+// The chest opening sound has its own stream, so it never replaces or fades
+// the music playing on the primary and secondary streams.
+// Returns false when the original game sound should be played instead.
+bool Z2DxStreamMgr::playChestSound() {
+    TrackConfig& trackConfig = Z2DxGetTrackConfig(TRACK_Fanfare, FF_CHEST_OPENING);
+    if (Z2DxGetPlayOriginal(trackConfig)) {
+        return false;
+    }
+
+    const std::string filePath = Z2DxGetFilepath(trackConfig);
+    if (filePath.empty()) {
+        return false;
+    }
+
+    try {
+        auto next = std::make_unique<Z2DxTrackFile>();
+        check(svc_file->read_all(mod_ctx, filePath.c_str(), &next->bytes), "Reading chest sound");
+        next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
+        next->location = filePath;
+
+        // Stop any previous playback before its file is released
+        chestStream.reset();
+        chestTrack = std::move(next);
+        chestStream.setStreamRank("Chest");
+        chestStream.setTrackFile(chestTrack.get());
+        chestStream.configureStream(FF_CHEST_OPENING, TRACK_Fanfare);
+        const int64_t fadeInMs = Z2DxGetFadeInDurationMs(trackConfig);
+        if (fadeInMs > 0) {
+            chestStream.resumeStream(fadeInMs);
+        }
+        chestStream.initPlayback();
+    } catch (const std::exception& e) {
+        mods::log::debug("Could not play chest sound: {}", e.what());
+        chestStream.reset();
+        return false;
+    }
+
+    return true;
+}
+
+// A looping chest sound ends together with the item fanfare
+void Z2DxStreamMgr::stopChestLoop() {
+    if (chestStream.isPlaying() && chestStream.getShouldLoop()) {
+        chestStream.fadeOutStream(0.0f, chestStream.getFadeOutTimeMs());
+    }
+}
 
 void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoID, uint32_t originalID) {
     TrackConfig& trackConfig = Z2DxGetConfig().getTrackConfig(trackType, trackID);
@@ -195,6 +243,19 @@ void Z2DxStreamMgr::update() {
 
     checkDuck();
 
+    if (chestStream.getResetPending()) {
+        chestStream.reset();
+    } else if (chestStream.isPlaying()) {
+        TrackConfig& chestConfig = Z2DxGetTrackConfig(TRACK_Fanfare, FF_CHEST_OPENING);
+        if (Z2DxGetVolume(chestConfig) != chestStream.getBaseVolume() && !chestStream.getFadeOut()) {
+            chestStream.updateVolume(Z2DxGetVolume(chestConfig));
+        }
+        if (Z2DxGetDuckOriginal(chestConfig)) {
+            Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+            Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
+        }
+    }
+
     if (primaryStream.getMove()) {
         const int64_t moveTimer = primaryStream.getMoveTimer();
         if (moveTimer != 0) {
@@ -222,6 +283,7 @@ void Z2DxStreamMgr::shutdown() {
     primaryStream.endPlayback();
     secondaryStream.endPlayback();
     musicPlayerStream.endPlayback();
+    chestStream.endPlayback();
 }
 
 Z2DxStream* Z2DxStreamMgr::getStreamByIDAndType(int64_t id, int64_t type) {

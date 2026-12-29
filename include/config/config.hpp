@@ -339,6 +339,7 @@ private:
         {"Fishing - New Record"}, {"Get Golden Insect"}, {"Get New Rupee"}, {"Get Poe"},
         {"Get Scent"}, {"Get Sky Character"}, {"Get Small Rupee"}, {"Heart Container"},
         {"Herding Game Won"}, {"Item Get"}, {"Small Item Get"}, {"STAR Game Won"},
+        {"Chest Opening SFX"},
     }, 6};
 
     std::vector<ConfigGroup*> configGroups =

@@ -325,6 +325,7 @@ enum FanfareTracks {
     /* 0xD */ FF_ITEM_GET,
     /* 0xE */ FF_ITEM_GET_MINI,
     /* 0xF */ FF_STAR_GAME_WON,
+    /* 0x10 */ FF_CHEST_OPENING,
 };
 
 enum WolfTracks {
